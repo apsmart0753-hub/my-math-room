@@ -511,6 +511,15 @@ canvas.bg-plain { background-image: none; }
 .padcol .padpane { position: sticky; }
 
 </style>
+<!-- 마이 수학쌤 PWA -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="마이 수학쌤">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>
 <body>
 <div id="app">
@@ -1964,6 +1973,74 @@ window.MMR_DATA = {"meta": {"title": "마이 수학쌤", "total": 195, "subjects
   init();
 })();
 
+</script>
+<!-- 마이 수학쌤 PWA: service worker + version.json 자동 갱신 -->
+<script id="pwa-register-my-math-room">
+(function () {
+  var CACHE_PREFIX = 'my-math-room-';
+  var VERSION_KEY = 'my-math-room-app-version';
+  var RELOAD_KEY = 'my-math-room-reloading';
+  var swRegistration = null;
+
+  function getStoredVersion() {
+    try { return localStorage.getItem(VERSION_KEY); } catch (e) { return null; }
+  }
+  function setStoredVersion(v) {
+    try { localStorage.setItem(VERSION_KEY, v); } catch (e) {}
+  }
+  function recentlyReloaded() {
+    try {
+      var last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+      return Date.now() - last < 15000;
+    } catch (e) { return false; }
+  }
+  function markReload() {
+    try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch (e) {}
+  }
+  function clearOwnCaches() {
+    if (!('caches' in window)) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k.indexOf(CACHE_PREFIX) === 0; })
+        .map(function (k) { return caches.delete(k); }));
+    }).catch(function () {});
+  }
+  function checkVersion() {
+    if (!window.fetch) return;
+    return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data || !data.version) return;
+        var stored = getStoredVersion();
+        if (!stored) { setStoredVersion(data.version); return; }
+        if (stored === data.version) return;
+        setStoredVersion(data.version);
+        if (recentlyReloaded()) return;
+        markReload();
+        return clearOwnCaches().then(function () { location.reload(); });
+      })
+      .catch(function () {});
+  }
+  function updateSW() {
+    if (swRegistration) swRegistration.update().catch(function () {});
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .then(function (reg) { swRegistration = reg; reg.update().catch(function () {}); })
+        .catch(function () {});
+    });
+  }
+
+  checkVersion();
+  window.addEventListener('pageshow', function (e) { if (e.persisted) checkVersion(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { checkVersion(); updateSW(); }
+  });
+  setInterval(function () {
+    if (document.visibilityState === 'visible') { checkVersion(); updateSW(); }
+  }, 300000);
+})();
 </script>
 </body>
 </html>
