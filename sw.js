@@ -1,7 +1,7 @@
 /* 마이 수학쌤 service worker — Network-First + offline fallback
  * Bump CACHE_NAME together with version.json when deploying a new index.html.
  */
-const CACHE_NAME = 'my-math-room-v4';
+const CACHE_NAME = 'my-math-room-v5';
 const CACHE_PREFIX = 'my-math-room-';
 const SCOPE_URL = new URL(self.registration.scope);
 const INDEX_URL = new URL('index.html', SCOPE_URL).href;
